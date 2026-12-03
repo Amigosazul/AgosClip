@@ -80,6 +80,7 @@ internal static partial class SelfTest
                 RecordingTests(outDir);
                 OcrTests(outDir);
                 RichTranslateTests(outDir);
+                OptimizeTests(app);
             }
             Seed(app);
             PlacementTests();

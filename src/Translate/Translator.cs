@@ -43,7 +43,8 @@ public static class Translator
 
     static HttpClient CreateClient()
     {
-        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
+        // SystemProxy, not the default: the default never notices a proxy switched on after AgosClip started
+        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All, Proxy = SystemProxy.Instance };
         var c = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
         // the Edge endpoints expect a browser
         c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0");
@@ -70,14 +71,38 @@ public static class Translator
     {
         var to = Resolve(target, texts);
         var errors = new List<string>();
-        try { return (await Google(texts, to, ct), "谷歌翻译"); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { errors.Add("谷歌：" + Short(ex)); App.Log("translate: google failed: " + ex.Message); }
-        try { return (await MyMemory(texts, to, ct), "MyMemory"); }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { errors.Add("MyMemory：" + Short(ex)); App.Log("translate: mymemory failed: " + ex.Message); }
+        foreach (bool google in GoogleResting ? new[] { false, true } : new[] { true, false })
+        {
+            try
+            {
+                var r = google ? await GoogleEngine(texts, to, ct) : await MyMemoryEngine(texts, to, ct);
+                if (google) _googleRestUntil = 0;
+                return (r, google ? "谷歌翻译" : "MyMemory");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                if (google) { _googleRestUntil = Clock() + (long)GoogleRest.TotalMilliseconds; _googleRestProxy = SystemProxy.Generation; }
+                errors.Add((google ? "谷歌：" : "MyMemory：") + Short(ex));
+                App.Log($"translate: {(google ? "google" : "mymemory")} failed: {ex.Message}");
+            }
+        }
         throw new HttpRequestException("翻译服务都连不上（" + string.Join("；", errors) + "）");
     }
+
+    // Without a proxy in mainland China every Google attempt costs the 8 s connect timeout. After a failure,
+    // MyMemory goes first for a while (Google stays the last resort) — until the pause ends or the system
+    // proxy changes (the user may just have switched it on).
+    internal static readonly TimeSpan GoogleRest = TimeSpan.FromMinutes(10);
+    static long _googleRestUntil;
+    static int _googleRestProxy;
+    internal static bool GoogleResting => Clock() < _googleRestUntil && _googleRestProxy == SystemProxy.Generation;
+
+    // swapped by the self-test
+    internal delegate Task<string[]> Engine(IReadOnlyList<string> texts, string to, CancellationToken ct);
+    internal static Engine GoogleEngine = Google, MyMemoryEngine = MyMemory;
+    internal static Func<long> Clock = () => Environment.TickCount64;
+    internal static void ResetForTest() { GoogleEngine = Google; MyMemoryEngine = MyMemory; Clock = () => Environment.TickCount64; _googleRestUntil = 0; }
 
     static string Short(Exception ex) => ex is TaskCanceledException ? "超时" : ex is HttpRequestException h && h.StatusCode is { } c ? $"HTTP {(int)c}" : ex.Message;
 

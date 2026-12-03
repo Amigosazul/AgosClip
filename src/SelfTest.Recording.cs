@@ -158,6 +158,11 @@ internal static partial class SelfTest
         RecordOverlayTests(outDir);
         AudioMixerTests();
 
+        var prof = VideoEncoder.CreateProfile(1416, 854, 60, audio: true);
+        Check(prof.Video.Properties.TryGetValue(VideoEncoder.MF_MT_INTERLACE_MODE, out var il) && Convert.ToUInt32(il) == 2
+              && prof.Video.Width == 1416 && prof.Video.Height == 854 && prof.Video.FrameRate.Numerator == 60 && prof.Audio != null,
+            "the MP4 profile is a full preset (progressive), so hardware encoders accept it (0xC00D6D60 with Auto)");
+
         // a real encode from a fake screen: 320×240 (hardware encoder if there is one), then 333×201 in software
         foreach (var (w, h, hw) in new[] { (320, 240, (bool?)null), (333, 201, (bool?)false) })
         {

@@ -56,15 +56,21 @@ public sealed class ItemVm : Bindable
         if (item.Kind == ClipKind.Image) parts.Append("  ·  ").Append(item.Width).Append('×').Append(item.Height);
         else if (item.Kind == ClipKind.Files)
         {
-            int missing = item.Paths.Count(p => !File.Exists(p) && !Directory.Exists(p));
-            parts.Append("  ·  ").Append(item.Paths.Length).Append(" 项");
-            if (missing > 0) parts.Append("  ·  ").Append(missing == item.Paths.Length ? "已不存在" : $"{missing} 项已不存在");
+            // runs on the UI thread for every row: network paths are never probed, and at most 200 are checked
+            var paths = Paths;
+            int missing = paths.Take(200).Count(p => !PathProbe.Exists(p));
+            parts.Append("  ·  ").Append(paths.Length).Append(" 项");
+            if (missing > 0) parts.Append("  ·  ").Append(missing == paths.Length ? "已不存在" : $"{missing} 项已不存在");
         }
         else if (item.Text != null && item.Text.Length > 300) parts.Append("  ·  ").Append(item.Text.Length).Append(" 字");
         if (Badge != null) parts.Append("  ·  ").Append(Badge);
         if (item.CopyCount > 1) parts.Append("  ·  复制 ").Append(item.CopyCount).Append(" 次");
         Meta = parts.ToString();
     }
+
+    string[]? _paths;
+    /// <summary>Item.Paths splits the text on every call; the row reads it several times.</summary>
+    string[] Paths => _paths ??= Item.Paths;
 
     public bool IsImage => Item.Kind == ClipKind.Image;
     public bool IsText => Item.Kind == ClipKind.Text;
@@ -84,7 +90,7 @@ public sealed class ItemVm : Bindable
     {
         get
         {
-            var p = Item.Paths;
+            var p = Paths;
             if (p.Length == 0) return "";
             var first = Path.GetFileName(p[0].TrimEnd('\\')) is { Length: > 0 } n ? n : p[0];
             return p.Length == 1 ? first : $"{first} 等 {p.Length} 项";
@@ -94,12 +100,12 @@ public sealed class ItemVm : Bindable
     {
         get
         {
-            var p = Item.Paths;
+            var p = Paths;
             if (p.Length == 1) return Path.GetDirectoryName(p[0]) ?? "";
             return string.Join("、", p.Skip(1).Take(4).Select(x => Path.GetFileName(x.TrimEnd('\\')))) + (p.Length > 5 ? " …" : "");
         }
     }
-    public string FilesGlyph => Item.Paths.Length == 1 && Directory.Exists(Item.Paths[0]) ? "\uE8B7" : "\uE8A5"; // folder / document
+    public string FilesGlyph => Paths.Length == 1 && PathProbe.IsFolder(Paths[0]) ? "\uE8B7" : "\uE8A5"; // folder / document
 
     // Image preview size: fit in 340×110 without upscaling
     double Fit => Item.Width <= 0 || Item.Height <= 0 ? 1 : Math.Min(1.0, Math.Min(340.0 / Item.Width, 110.0 / Item.Height));
@@ -159,6 +165,11 @@ public sealed class ItemVm : Bindable
                 b.CacheOption = BitmapCacheOption.OnLoad;
                 b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                 b.UriSource = new Uri(path);
+                // decode at the shown size (2× covers 200% scaling), not the stored ≤680×360 thumbnail: the
+                // decoded bitmap stays in memory with the row
+                double stored = Item.Height * Math.Min(1.0, Math.Min(680.0 / Math.Max(1, Item.Width), 360.0 / Math.Max(1, Item.Height)));
+                int want = (int)Math.Ceiling(DisplayHeight * 2);
+                if (Item.Height > 0 && want < stored - 1) b.DecodePixelHeight = want;
                 b.EndInit();
                 b.Freeze();
                 _thumb = b;

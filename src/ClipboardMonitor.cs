@@ -200,14 +200,20 @@ public sealed class ClipboardMonitor : IDisposable
     internal (string hash, string? rel, string? thumb) SaveImage(BitmapSource img)
     {
         var bgra = new FormatConvertedBitmap(img, PixelFormats.Bgra32, null, 0);
-        int stride = bgra.PixelWidth * 4;
-        var px = new byte[stride * bgra.PixelHeight];
-        bgra.CopyPixels(px, stride, 0);
-        var head = BitConverter.GetBytes(((long)bgra.PixelWidth << 32) | (uint)bgra.PixelHeight);
-        using var sha = SHA256.Create();
-        sha.TransformBlock(head, 0, head.Length, null, 0);
-        sha.TransformFinalBlock(px, 0, px.Length);
-        var hash = "I" + Convert.ToHexString(sha.Hash!).ToLowerInvariant();
+        int w = bgra.PixelWidth, h = bgra.PixelHeight, stride = w * 4;
+        // hash in strips of ≤4 MB instead of one full-size copy (a 4K screenshot is 33 MB, the cap 240 MB);
+        // same bytes in the same order, so the hashes match the ones stored by earlier versions
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        sha.AppendData(BitConverter.GetBytes(((long)w << 32) | (uint)h));
+        int rows = Math.Clamp((4 << 20) / Math.Max(1, stride), 1, Math.Max(1, h));
+        var strip = new byte[stride * rows];
+        for (int y = 0; y < h; y += rows)
+        {
+            int n = Math.Min(rows, h - y);
+            bgra.CopyPixels(new Int32Rect(0, y, w, n), strip, stride, 0);
+            sha.AppendData(strip, 0, stride * n);
+        }
+        var hash = "I" + Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant();
 
         if (_store.Exists(hash)) return (hash, null, null); // upsert keeps the stored paths
 

@@ -95,16 +95,7 @@ public sealed class VideoEncoder
         source.Starting += (_, a) => a.Request.SetActualStartPosition(TimeSpan.Zero);
         source.SampleRequested += OnSampleRequested;
 
-        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.Auto);
-        profile.Audio = HasAudio ? AudioEncodingProperties.CreateAac(AudioRecorder.Rate, AudioRecorder.Channels, 192_000) : null;
-        profile.Video.Width = (uint)Width;
-        profile.Video.Height = (uint)Height;
-        profile.Video.FrameRate.Numerator = (uint)fps;
-        profile.Video.FrameRate.Denominator = 1;
-        profile.Video.PixelAspectRatio.Numerator = 1;
-        profile.Video.PixelAspectRatio.Denominator = 1;
-        // screen content compresses well; ~0.08 bit per pixel per frame, 1–24 Mbit/s
-        profile.Video.Bitrate = (uint)Math.Clamp((long)Width * Height * fps / 12, 1_000_000, 24_000_000);
+        var profile = CreateProfile(Width, Height, fps, HasAudio);
 
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
         File.Create(Path).Dispose();
@@ -123,6 +114,29 @@ public sealed class VideoEncoder
             stream.Dispose();
             throw;
         }
+    }
+
+    internal static readonly Guid MF_MT_INTERLACE_MODE = new("e2724bb8-e676-4806-b4b2-a8d6efb44ccd");
+
+    /// <summary>
+    /// The MP4 output settings. Starts from a concrete preset, never <see cref="VideoEncodingQuality.Auto"/>:
+    /// Auto leaves out attributes such as MF_MT_INTERLACE_MODE, and hardware encoders (NVENC at least) then
+    /// refuse the output type with MF_E_TRANSFORM_TYPE_NOT_SET (0xC00D6D60), so every recording silently fell
+    /// back to the software encoder. Size, frame rate, aspect and bitrate are all overridden below.
+    /// </summary>
+    internal static MediaEncodingProfile CreateProfile(int width, int height, int fps, bool audio)
+    {
+        var profile = MediaEncodingProfile.CreateMp4(VideoEncodingQuality.HD1080p);
+        profile.Audio = audio ? AudioEncodingProperties.CreateAac(AudioRecorder.Rate, AudioRecorder.Channels, 192_000) : null;
+        profile.Video.Width = (uint)width;
+        profile.Video.Height = (uint)height;
+        profile.Video.FrameRate.Numerator = (uint)fps;
+        profile.Video.FrameRate.Denominator = 1;
+        profile.Video.PixelAspectRatio.Numerator = 1;
+        profile.Video.PixelAspectRatio.Denominator = 1;
+        // screen content compresses well; ~0.08 bit per pixel per frame, 1–24 Mbit/s
+        profile.Video.Bitrate = (uint)Math.Clamp((long)width * height * fps / 12, 1_000_000, 24_000_000);
+        return profile;
     }
 
     void OnSampleRequested(MediaStreamSource sender, MediaStreamSourceSampleRequestedEventArgs args)

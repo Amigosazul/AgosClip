@@ -59,8 +59,9 @@ public static class Updater
 
     static HttpClient CreateClient()
     {
-        // uses the Windows system proxy automatically (e.g. a Clash "system proxy")
-        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All };
+        // the Windows system proxy (e.g. a Clash "system proxy"), re-read when it changes: AgosClip usually
+        // starts with Windows before the proxy is switched on
+        var handler = new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(8), AutomaticDecompression = DecompressionMethods.All, Proxy = SystemProxy.Instance };
         // self-test: behave like a PC without a proxy (the case where github.com downloads time out)
         if (Environment.GetEnvironmentVariable("AGOSCLIP_NO_PROXY") == "1") handler.UseProxy = false;
         var c = new HttpClient(handler)

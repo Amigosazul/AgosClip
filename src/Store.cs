@@ -68,6 +68,8 @@ public sealed class Store : IDisposable
                  copy_count INTEGER NOT NULL DEFAULT 1,
                  pinned INTEGER NOT NULL DEFAULT 0);
                CREATE INDEX IF NOT EXISTS ix_items_created ON items(created_at);
+               -- the 固定 count runs on every rebuild; without this it walks every row, overflow pages of long texts included
+               CREATE INDEX IF NOT EXISTS ix_items_pinned ON items(pinned) WHERE pinned=1;
                CREATE TABLE IF NOT EXISTS item_formats(
                  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
                  format TEXT NOT NULL,
@@ -234,10 +236,12 @@ public sealed class Store : IDisposable
             u.Parameters.AddWithValue("$id", id);
             n = u.ExecuteNonQuery();
         }
-        if (n > 0) ReplaceFormats(id, Array.Empty<ClipFormat>());
+        // the item is gone (deleted meanwhile): roll back, so the duplicate merged above isn't lost too
+        if (n == 0) return false;
+        ReplaceFormats(id, Array.Empty<ClipFormat>());
         tx.Commit();
-        if (n > 0) Changed?.Invoke();
-        return n > 0;
+        Changed?.Invoke();
+        return true;
     }
 
     const string Cols = "id,kind,text,image_path,thumb_path,width,height,source_app,created_at,copy_count,pinned," +
@@ -425,6 +429,10 @@ public sealed class Store : IDisposable
     {
         DeleteWhere(keepPinned ? "pinned=0" : "1=1", null);
         RemoveEmptyImageDirs();
+        // 清空 should really remove the content: without VACUUM the deleted text stays in free pages of
+        // history.db (and the file never shrinks); TRUNCATE empties the WAL too
+        try { Exec("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);"); }
+        catch (Exception ex) { App.Log("clear: vacuum failed: " + ex.Message); }
         Changed?.Invoke();
     }
 

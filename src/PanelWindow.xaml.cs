@@ -450,9 +450,15 @@ public partial class PanelWindow : Window
     void Reload(bool keepIndex)
     {
         int idx = ItemList.SelectedIndex;
+        long? id = Selected?.Item.Id;
         RebuildCards(CurrentCard);
-        LoadItems(keepIndex ? Math.Max(0, idx) : 0);
+        // keep the selected ITEM: a paste from a pinned panel moves it to the top, so its old position
+        // now holds a different item
+        LoadItems(keepIndex ? Math.Max(0, idx) : 0, keepIndex ? id : null);
     }
+
+    /// <summary>Settings changed (e.g. translation on/off): rebuild the rows on the next open.</summary>
+    internal void Invalidate() => _dataDirty = true;
 
     /// <summary>Rebuilds the date cards; keeps the given card selected if it still exists, else selects today.</summary>
     /// <summary>Issue #5: without the date-card strip, the list title carries ‹ › and the calendar.</summary>
@@ -521,7 +527,7 @@ public partial class PanelWindow : Window
         DayList.ScrollIntoView(sel);
     }
 
-    void LoadItems(int selectIndex)
+    void LoadItems(int selectIndex, long? selectId = null)
     {
         Watchdog.Step("load list");
         var q = Query;
@@ -573,7 +579,8 @@ public partial class PanelWindow : Window
         EmptyState.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_items.Count > 0)
         {
-            ItemList.SelectedIndex = Math.Min(selectIndex, _items.Count - 1);
+            int byId = selectId is { } sid ? _items.ToList().FindIndex(v => v.Item.Id == sid) : -1;
+            ItemList.SelectedIndex = byId >= 0 ? byId : Math.Min(selectIndex, _items.Count - 1);
             ItemList.ScrollIntoView(ItemList.SelectedItem);
         }
     }
@@ -714,7 +721,9 @@ public partial class PanelWindow : Window
             case Key.Right when !searching:
                 if (Compact) MoveCompact(older: false); else MoveDay(+1);
                 break;
-            case Key.Delete when !searching || ctrl:
+            // in the search box Delete edits the query: holding it down to clear the text must not go on
+            // to delete history items once the box is empty (Ctrl+Delete still deletes)
+            case Key.Delete when ctrl || (!searching && !SearchBox.IsKeyboardFocusWithin):
                 if (Selected is { } d) DeleteItem(d);
                 break;
             case Key.F when ctrl:
@@ -1114,6 +1123,12 @@ public partial class PanelWindow : Window
         if (!_previewHooked)
         {
             _previewHooked = true;
+            // the panel's own Deactivated was skipped because focus went to the preview; when the user then
+            // clicks another app, close the panel as if they had clicked away from it
+            w.Deactivated += (_, _) => Dispatcher.BeginInvoke(() =>
+            {
+                if (IsVisible && !_closing && !IsActive && !w.IsActive && !_pasting && !Snapshot && !_sticky && !EditOpen) HidePanel();
+            }, DispatcherPriority.Input);
             w.Closed_ += () =>
             {
                 // back where the user was, if the panel is still open

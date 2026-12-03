@@ -37,7 +37,7 @@ public static class Paster
         }
         else if (item.Kind == ClipKind.Files)
         {
-            var existing = item.Paths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
+            var existing = item.Paths.Where(PathProbe.Exists).ToArray();
             if (existing.Length == 0) { problem = "这些文件都已经不在原来的位置了"; return false; }
             payload.Files(existing);
             // always "copy": pasting from history must never move the user's original files
@@ -86,4 +86,32 @@ public static class Paster
         };
         timer.Start();
     }
+}
+
+/// <summary>
+/// File checks that never wait on the network. They run on the UI thread (building the list, pasting), and a
+/// stat on an unreachable share or a disconnected mapped drive blocks for up to ~20 s, so paths there are
+/// taken as present; pasting a missing one just makes Explorer report it.
+/// </summary>
+internal static class PathProbe
+{
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<char, bool> RemoteDrive = new();
+
+    public static bool IsNetwork(string p)
+    {
+        if (p.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase)) return true;
+        if (p.StartsWith(@"\\?\")) p = p[4..];
+        if (p.StartsWith(@"\\")) return true;
+        if (p.Length < 2 || p[1] != ':' || !char.IsAsciiLetter(p[0])) return false;
+        return RemoteDrive.GetOrAdd(char.ToUpperInvariant(p[0]), d =>
+        {
+            try { return new DriveInfo(d + ":\\").DriveType == DriveType.Network; }
+            catch { return false; }
+        });
+    }
+
+    public static bool Exists(string p) => IsNetwork(p) || File.Exists(p) || Directory.Exists(p);
+
+    /// <summary>For the row icon only: on the network, a name without an extension is taken for a folder.</summary>
+    public static bool IsFolder(string p) => IsNetwork(p) ? !Path.HasExtension(p.TrimEnd('\\')) : Directory.Exists(p);
 }

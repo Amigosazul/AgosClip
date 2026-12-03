@@ -295,6 +295,7 @@ public partial class App : Application
     public void ApplySettings()
     {
         Settings.Save();
+        _panel?.Invalidate(); // rows show settings (translate button), so a kept list would be stale
         LogLimitBytes = Math.Max(1, Settings.LogMaxMB) * (1L << 20);
         Theme.Apply();
         if (Settings.TakeOverWinV) _hook?.Enable(); else _hook?.Disable();

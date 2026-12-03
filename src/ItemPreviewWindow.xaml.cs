@@ -37,8 +37,8 @@ public partial class ItemPreviewWindow : Window
     /// <summary>Opens next to the panel (right, else left), else centred on its screen; 900×700 at most 85% of the screen.</summary>
     internal void PlaceBeside(Window? panel)
     {
-        var wa = SystemParameters.WorkArea;
-        Width = Math.Min(900, wa.Width * 0.85);
+        var wa = WorkAreaFor(panel);
+        Width =Math.Min(900, wa.Width * 0.85);
         Height = Math.Min(700, wa.Height * 0.85);
         if (panel is { IsVisible: true })
         {
@@ -51,6 +51,31 @@ public partial class ItemPreviewWindow : Window
             Left = wa.Left + (wa.Width - Width) / 2;
             Top = wa.Top + (wa.Height - Height) / 2;
         }
+    }
+
+    /// <summary>Work area (DIPs) of the panel's monitor, or the cursor's; SystemParameters.WorkArea is always the primary one.</summary>
+    static Rect WorkAreaFor(Window? panel)
+    {
+        try
+        {
+            IntPtr mon;
+            if (panel is { IsVisible: true } && new WindowInteropHelper(panel).Handle is var h && h != IntPtr.Zero)
+            {
+                Native.GetWindowRect(h, out var r);
+                mon = Native.MonitorFromRect(ref r, 2);
+            }
+            else
+            {
+                Native.GetCursorPos(out var pt);
+                mon = Native.MonitorFromPoint(pt, 2);
+            }
+            var info = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+            if (mon == IntPtr.Zero || !Native.GetMonitorInfo(mon, ref info)) return SystemParameters.WorkArea;
+            double s = Native.GetDpiForMonitor(mon, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1;
+            var w = info.rcWork;
+            return new Rect(w.Left / s, w.Top / s, (w.Right - w.Left) / s, (w.Bottom - w.Top) / s);
+        }
+        catch { return SystemParameters.WorkArea; }
     }
 
     // ───────────── window chrome ─────────────
