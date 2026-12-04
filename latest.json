@@ -1,9 +1,9 @@
 {
-  "version": "1.12.3",
-  "file": "AgosClip-Setup-1.12.3.exe",
-  "sha256": "ed6dbb7b6eb1cc005372f46307d81544d436ff1e9d4f7599332892809ceeaac6",
-  "size": 53147288,
-  "notes": "## AgosClip 1.12.3\n\n### 修复\n- **钉图拖动后消失**：拖动钉图后马上再拖一次，钉图会被当成“双击”而关闭。现在只有在原地快速点两下才会关闭钉图，连续拖动不会再让它消失。\n\n**国内下载**\n- https://ghfast.top/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe\n- https://gh-proxy.com/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe\n- https://ghproxy.net/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe",
+  "version": "1.12.4",
+  "file": "AgosClip-Setup-1.12.4.exe",
+  "sha256": "8a933ce3dd5206199f583ed694d39f3e7e4083e2dbc71d2cf3676eb873420a14",
+  "size": 53163363,
+  "notes": "## AgosClip 1.12.4\n\n### 改进\n- **截图工具栏更简洁**：按钮只显示图标，把鼠标移到按钮上会显示它的功能名称，工具栏宽度不到原来的一半。\n- **钉图一步完成**：钉图改为一个按钮，点一下就把截图置顶钉在屏幕上，不再弹出“置顶 / 普通”的选择。钉好后仍可以在钉图自己的工具栏里取消置顶。\n\n**国内下载**\n- https://ghfast.top/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.4/AgosClip-Setup-1.12.4.exe\n- https://gh-proxy.com/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.4/AgosClip-Setup-1.12.4.exe\n- https://ghproxy.net/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.4/AgosClip-Setup-1.12.4.exe",
   "mirrors": [
     "https://ghfast.top/",
     "https://gh-proxy.com/",
