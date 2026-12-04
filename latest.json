@@ -1,9 +1,9 @@
 {
-  "version": "1.12.2",
-  "file": "AgosClip-Setup-1.12.2.exe",
-  "sha256": "257e7e24cb3638e341fcb0b089902ea5dc0953779bbc5de12c40565dc4842e1a",
-  "size": 53138068,
-  "notes": "## AgosClip 1.12.2\n\n### 改进\n- **录屏用上显卡编码**：之前所有录屏都退回了 CPU 软件编码（日志里是 `0xC00D6D60`），原因是编码设置不完整，NVIDIA 等显卡编码器不接受。现在有显卡编码器时会直接使用，录屏时 CPU 占用更低。\n- **开机后再开代理也能用**：AgosClip 开机自启时，如果 Clash 等工具的系统代理还没打开，之前要重启 AgosClip 才能走代理，谷歌翻译和检查更新会一直超时。现在代理一打开就会自动用上。\n- **翻译不再每次等 8 秒**：谷歌翻译连不上时，接下来 10 分钟内直接用 MyMemory，不用每次都等谷歌超时；MyMemory 也失败时仍会再试谷歌。\n\n### 修复\n- 在搜索框里按住 Delete 删文字，删完后不会再接着删掉历史记录（要删记录请用 Ctrl+Delete）。\n- 打开预览后再点别的程序，面板会正常关闭。\n- 面板钉住时粘贴，选中项会跟着那一条走，不会跳到别的条目上。\n- 文件记录在网络路径（共享文件夹、网络驱动器）上时，打开面板不会再卡住。\n- “清空历史”会真正把内容从数据库文件里清掉，文件也会变小。\n- 缩略图按显示大小解码，占用内存更少；预览窗口在面板所在的显示器上打开；改了设置后列表会刷新。\n\n**国内下载**\n- https://ghfast.top/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.2/AgosClip-Setup-1.12.2.exe\n- https://gh-proxy.com/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.2/AgosClip-Setup-1.12.2.exe\n- https://ghproxy.net/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.2/AgosClip-Setup-1.12.2.exe",
+  "version": "1.12.3",
+  "file": "AgosClip-Setup-1.12.3.exe",
+  "sha256": "ed6dbb7b6eb1cc005372f46307d81544d436ff1e9d4f7599332892809ceeaac6",
+  "size": 53147288,
+  "notes": "## AgosClip 1.12.3\n\n### 修复\n- **钉图拖动后消失**：拖动钉图后马上再拖一次，钉图会被当成“双击”而关闭。现在只有在原地快速点两下才会关闭钉图，连续拖动不会再让它消失。\n\n**国内下载**\n- https://ghfast.top/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe\n- https://gh-proxy.com/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe\n- https://ghproxy.net/https://github.com/Amigosazul/AgosClip/releases/download/v1.12.3/AgosClip-Setup-1.12.3.exe",
   "mirrors": [
     "https://ghfast.top/",
     "https://gh-proxy.com/",
