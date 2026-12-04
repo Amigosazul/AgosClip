@@ -1443,9 +1443,12 @@ internal static partial class SelfTest
             Check(tb.IsVisible && Math.Abs(tbRight - 820) < 2 && Math.Abs(tbTop - 276) < 2,
                 $"toolbar sits at the selection's bottom-right ({tbRight:0},{tbTop:0})");
             Check(o.SizeText.Text == "300 × 180", $"selection size is shown in pixels ({o.SizeText.Text})");
-            o.PinBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            Pump(150);
-            Check(o.PinMenu.IsVisible && o.PinTopBtn.IsVisible && o.PinNormalBtn.IsVisible, "钉图 opens the 置顶 / 普通 choice");
+            var toolBtns = o.ShotTools.Children.OfType<System.Windows.Controls.Button>().Where(b => b.IsVisible).ToList();
+            Check(toolBtns.Count >= 6 && toolBtns.All(b => Math.Abs(b.ActualWidth - 34) < 0.5 && b.ToolTip is string t && t.Length > 0
+                                                         && b.Content is not System.Windows.Controls.StackPanel),
+                $"toolbar buttons are icons only, each named in a hover tooltip ({toolBtns.Count} buttons, toolbar {tb.ActualWidth:0} px wide)");
+            Check(System.Windows.Controls.ToolTipService.GetInitialShowDelay(o.CopyBtn) <= 200 && (o.PinBtn.ToolTip as string)?.StartsWith("钉图") == true,
+                "the tooltip shows quickly on hover and names the function");
             RenderOnGlass((FrameworkElement)o.Content, Path.Combine(outDir, "screenshot-selection.png"), false, false);
 
             Clipboard.SetText("before screenshot");
@@ -1459,10 +1462,11 @@ internal static partial class SelfTest
             session = CaptureSession.StartWith(shot, bounds);
             Pump(200);
             session.Overlays[0].SelectForTest(new Rect(50, 60, 240, 120));
-            session.Overlays[0].PinTopBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            session.Overlays[0].PinBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Pump(300);
             var pin = PinWindow.All.LastOrDefault();
-            Check(pin != null && pin.OnTop && pin.Topmost && !pin.ShowInTaskbar, "置顶钉图 stays above other windows");
+            Check(pin != null && pin.OnTop && pin.Topmost && !pin.ShowInTaskbar && !CaptureSession.IsActive,
+                "one click on 钉图 pins the shot on top at once (no 置顶 / 普通 choice)");
             if (pin != null)
             {
                 Native.GetWindowRect(new System.Windows.Interop.WindowInteropHelper(pin).Handle, out var pr);
@@ -1489,13 +1493,13 @@ internal static partial class SelfTest
             Check(!dc.Press(100, 100, 1000) && !dc.Press(100, 100, 1600) && dc.Press(100, 100, 1800) && !dc.Press(100, 100, 1900),
                 "slow presses are not a double-click, and a third quick press starts a new one");
 
-            // 普通钉图
+            // a second shot pinned the same way is on top too
             session = CaptureSession.StartWith(shot, bounds);
             Pump(200);
             session.Overlays[0].SelectForTest(new Rect(10, 10, 80, 60));
-            session.Overlays[0].PinNormalBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            session.Overlays[0].PinBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Pump(300);
-            Check(PinWindow.All.Count == 2 && !PinWindow.All[^1].OnTop && !PinWindow.All[^1].Topmost, "普通钉图 is not on top");
+            Check(PinWindow.All.Count == 2 && PinWindow.All[^1].OnTop && PinWindow.All[^1].Topmost, "a second 钉图 is on top as well");
             PinWindow.CloseAll();
             Pump(100);
             Check(PinWindow.All.Count == 0, "关闭所有钉图 closes every pin");

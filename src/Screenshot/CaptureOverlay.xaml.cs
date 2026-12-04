@@ -99,7 +99,6 @@ public partial class CaptureOverlay : Window
         _sel = new Rect(_start, _start);
         _dragging = true;
         CaptureMouse();
-        PinMenu.Visibility = Visibility.Collapsed;
         UpdateSelectionVisuals();
     }
 
@@ -194,8 +193,7 @@ public partial class CaptureOverlay : Window
         switch (e.Key)
         {
             case Key.Escape:
-                if (PinMenu.IsVisible) PinMenu.Visibility = Visibility.Collapsed;
-                else if (_tool != Tool.None) SetTool(Tool.None);
+                if (_tool != Tool.None) SetTool(Tool.None);
                 else _session.Cancel();
                 break;
             case Key.Enter when Recording: _session.StartRecording(this, wholeMonitor: !HasSelection); break;
@@ -214,13 +212,8 @@ public partial class CaptureOverlay : Window
         _session.Finish(this, CaptureAction.Copy);
     }
     void Copy_Click(object sender, RoutedEventArgs e) => Copy();
-    void Pin_Click(object sender, RoutedEventArgs e)
-    {
-        PinMenu.Visibility = PinMenu.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-        UpdateSelectionVisuals(); // re-place: the toolbar grew
-    }
-    void PinTop_Click(object sender, RoutedEventArgs e) { CommitText(); _session.Finish(this, CaptureAction.PinOnTop); }
-    void PinNormal_Click(object sender, RoutedEventArgs e) { CommitText(); _session.Finish(this, CaptureAction.PinNormal); }
+    /// <summary>钉图 pins the selection on top of every window at once (no 置顶 / 普通 choice).</summary>
+    void Pin_Click(object sender, RoutedEventArgs e) { if (!HasSelection) return; CommitText(); _session.Finish(this, CaptureAction.PinOnTop); }
     void Cancel_Click(object sender, RoutedEventArgs e) => _session.Cancel();
     void Ocr_Click(object sender, RoutedEventArgs e) { if (!HasSelection) return; CommitText(); _session.Finish(this, CaptureAction.Ocr); }
     void Translate_Click(object sender, RoutedEventArgs e) { if (!HasSelection) return; CommitText(); _session.Finish(this, CaptureAction.Translate); }
@@ -294,7 +287,6 @@ public partial class CaptureOverlay : Window
     {
         CommitText();
         _tool = _tool == t ? Tool.None : t;
-        PinMenu.Visibility = Visibility.Collapsed;
         RefreshOptions();
         UpdateSelectionVisuals();
     }

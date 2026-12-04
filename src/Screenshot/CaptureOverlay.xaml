@@ -12,23 +12,52 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="150"/>
+            <Setter Property="ToolTipService.BetweenShowDelay" Value="0"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center"/>
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="b" Property="Background" Value="{DynamicResource Track}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- icon-only toolbar buttons: the name shows in a tooltip on hover -->
         <Style x:Key="ToolToggle" TargetType="Button" BasedOn="{StaticResource ToolBtn}">
-            <Setter Property="Padding" Value="9,5"/>
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="15"/>
+        </Style>
+        <Style TargetType="ToolTip">
+            <Setter Property="Foreground" Value="{DynamicResource Fg}"/>
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Placement" Value="Top"/>
+            <Setter Property="VerticalOffset" Value="-4"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="{DynamicResource OverlayBg}" BorderBrush="{DynamicResource Hairline}" BorderThickness="1"
+                                CornerRadius="6" Padding="8,4">
+                            <ContentPresenter/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="Swatch" TargetType="Button">
             <Setter Property="Width" Value="20"/>
@@ -95,69 +124,28 @@
                         </StackPanel>
                     </Button>
                     <StackPanel x:Name="ShotTools" Orientation="Horizontal">
-                    <!-- editing tools -->
-                    <Button x:Name="TextToolBtn" Style="{StaticResource ToolToggle}" Click="TextTool_Click" ToolTip="文字：在选区里点一下输入">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8D2;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,5,0"/>
-                            <TextBlock Text="文字"/>
-                        </StackPanel>
-                    </Button>
+                    <!-- editing tools (icons only; hover for the name) -->
+                    <Button x:Name="TextToolBtn" Style="{StaticResource ToolToggle}" Click="TextTool_Click" ToolTip="文字：在选区里点一下输入" Content="&#xE8D2;"/>
                     <Button x:Name="MosaicToolBtn" Style="{StaticResource ToolToggle}" Click="MosaicTool_Click" ToolTip="马赛克：按住拖动涂抹">
-                        <StackPanel Orientation="Horizontal">
-                            <Grid Width="13" Height="13" Margin="0,1,5,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-                                <Rectangle Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5"/>
-                                <Rectangle Grid.Column="1" Grid.Row="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5"/>
-                                <Rectangle Grid.Column="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5" Opacity="0.4"/>
-                                <Rectangle Grid.Row="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5" Opacity="0.4"/>
-                            </Grid>
-                            <TextBlock Text="马赛克"/>
-                        </StackPanel>
+                        <Grid Width="13" Height="13">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <Rectangle Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5"/>
+                            <Rectangle Grid.Column="1" Grid.Row="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5"/>
+                            <Rectangle Grid.Column="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5" Opacity="0.4"/>
+                            <Rectangle Grid.Row="1" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Margin="0.5" Opacity="0.4"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="UndoBtn" Style="{StaticResource ToolToggle}" Click="Undo_Click" ToolTip="撤回 (Ctrl+Z)" IsEnabled="False">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,5,0"/>
-                            <TextBlock Text="撤回"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="LongBtn" Style="{StaticResource ToolToggle}" Click="Long_Click" ToolTip="长截图：用鼠标滚轮滚动这块区域，边滚边拼接">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74B;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,5,0"/>
-                            <TextBlock Text="长截图"/>
-                        </StackPanel>
-                    </Button>
+                    <Button x:Name="UndoBtn" Style="{StaticResource ToolToggle}" Click="Undo_Click" ToolTip="撤回 (Ctrl+Z)" IsEnabled="False" Content="&#xE7A7;"/>
+                    <Button x:Name="LongBtn" Style="{StaticResource ToolToggle}" Click="Long_Click" ToolTip="长截图：用鼠标滚轮滚动这块区域，边滚边拼接" Content="&#xE74B;"/>
                     <!-- plugins: shown only when usable (文字识别 installed / 翻译 turned on) -->
-                    <Button x:Name="OcrBtn" Style="{StaticResource ToolToggle}" Click="Ocr_Click" ToolTip="识别文字：提取选区里的文字，可以复制和翻译" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8C1;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,5,0"/>
-                            <TextBlock Text="识字"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="TranslateBtn" Style="{StaticResource ToolToggle}" Click="Translate_Click" ToolTip="翻译图片：把译文直接写在图上，钉在原处" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,5,0"/>
-                            <TextBlock Text="翻译"/>
-                        </StackPanel>
-                    </Button>
+                    <Button x:Name="OcrBtn" Style="{StaticResource ToolToggle}" Click="Ocr_Click" ToolTip="识字：提取选区里的文字，可以复制和翻译" Visibility="Collapsed" Content="&#xE8C1;"/>
+                    <Button x:Name="TranslateBtn" Style="{StaticResource ToolToggle}" Click="Translate_Click" ToolTip="翻译：把译文直接写在图上，钉在原处" Visibility="Collapsed" Content="&#xE774;"/>
                     <Border Width="1" Margin="4,6" Background="{DynamicResource CardBorder}"/>
-                    <Button x:Name="CopyBtn" Style="{StaticResource ToolBtn}" Click="Copy_Click" ToolTip="复制到剪贴板 (Enter / 双击)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,6,0"/>
-                            <TextBlock Text="复制"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="PinBtn" Style="{StaticResource ToolBtn}" Click="Pin_Click" ToolTip="钉在屏幕上">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE718;" FontFamily="{StaticResource IconFont}" FontSize="13" Margin="0,1,6,0"/>
-                            <TextBlock Text="钉图"/>
-                            <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="6,2,0,0"/>
-                        </StackPanel>
-                    </Button>
+                    <Button x:Name="CopyBtn" Style="{StaticResource ToolToggle}" Click="Copy_Click" ToolTip="复制到剪贴板 (Enter / 双击)" Content="&#xE8C8;"/>
+                    <Button x:Name="PinBtn" Style="{StaticResource ToolToggle}" Click="Pin_Click" ToolTip="钉图：置顶钉在屏幕上" Content="&#xE718;"/>
                     </StackPanel>
-                    <Button Style="{StaticResource ToolBtn}" Click="Cancel_Click" ToolTip="取消 (Esc / 右键)" Padding="9,5">
-                        <TextBlock Text="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,1,0,0"/>
-                    </Button>
+                    <Button Style="{StaticResource ToolToggle}" Click="Cancel_Click" ToolTip="取消 (Esc / 右键)" Content="&#xE711;" FontSize="13"/>
                 </StackPanel>
                 <!-- text options: size + colour -->
                 <StackPanel x:Name="TextOptions" Orientation="Horizontal" Visibility="Collapsed" Margin="6,6,6,2">
@@ -170,22 +158,6 @@
                 <StackPanel x:Name="MosaicOptions" Orientation="Horizontal" Visibility="Collapsed" Margin="6,6,6,2">
                     <TextBlock Text="马赛克大小" Foreground="{DynamicResource SubFg}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <WrapPanel x:Name="MosaicSizes"/>
-                </StackPanel>
-                <!-- pin choices: on top of everything, or a normal window -->
-                <StackPanel x:Name="PinMenu" Visibility="Collapsed" Margin="0,4,0,0">
-                    <Border Height="1" Background="{DynamicResource CardBorder}" Margin="4,0,4,4"/>
-                    <Button x:Name="PinTopBtn" Style="{StaticResource ToolBtn}" Click="PinTop_Click">
-                        <StackPanel>
-                            <TextBlock Text="置顶钉图" FontWeight="SemiBold"/>
-                            <TextBlock Text="始终显示在所有窗口最上面" FontSize="11" Foreground="{DynamicResource SubFg}"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="PinNormalBtn" Style="{StaticResource ToolBtn}" Click="PinNormal_Click">
-                        <StackPanel>
-                            <TextBlock Text="普通钉图" FontWeight="SemiBold"/>
-                            <TextBlock Text="不置顶，可以被其他窗口挡住" FontSize="11" Foreground="{DynamicResource SubFg}"/>
-                        </StackPanel>
-                    </Button>
                 </StackPanel>
             </StackPanel>
         </Border>
