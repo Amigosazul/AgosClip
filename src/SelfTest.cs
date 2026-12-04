@@ -1477,6 +1477,18 @@ internal static partial class SelfTest
                 RenderOnGlass((FrameworkElement)pin.Content, Path.Combine(outDir, "pin.png"), false, false);
             }
 
+            // dragging a pin twice in quick succession must not count as the double-click that closes it
+            var dc = new DoubleClick(500, 4, 4);
+            Check(!dc.Press(100, 100, 1000) && dc.Press(101, 100, 1200), "two quick presses on a pin are a double-click");
+            dc = new DoubleClick(500, 4, 4);
+            dc.Press(100, 100, 1000); dc.Reset(); // the first press dragged the pin
+            Check(!dc.Press(100, 100, 1200), "a quick press after a drag is not a double-click (the pin stays open)");
+            dc = new DoubleClick(500, 4, 4);
+            Check(!dc.Press(100, 100, 1000) && !dc.Press(300, 100, 1200), "presses far apart on screen are not a double-click");
+            dc = new DoubleClick(500, 4, 4);
+            Check(!dc.Press(100, 100, 1000) && !dc.Press(100, 100, 1600) && dc.Press(100, 100, 1800) && !dc.Press(100, 100, 1900),
+                "slow presses are not a double-click, and a third quick press starts a new one");
+
             // 普通钉图
             session = CaptureSession.StartWith(shot, bounds);
             Pump(200);

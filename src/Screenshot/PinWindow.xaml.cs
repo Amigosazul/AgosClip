@@ -26,6 +26,7 @@ public partial class PinWindow : Window
     BitmapSource? _translated;
     System.Threading.CancellationTokenSource? _translating;
     readonly IntPtr _hwnd;
+    readonly DoubleClick _clicks = DoubleClick.FromSystem();
     double _zoom = 1;
     int _x, _y;
     readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
@@ -48,9 +49,16 @@ public partial class PinWindow : Window
 
         MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount == 2) { Close(); return; }
+            // Not e.ClickCount: WPF compares clicks by their position inside the window, and a dragged window moves with
+            // the cursor, so a second quick drag counted as a double-click and closed the pin.
+            Native.GetCursorPos(out var c);
+            if (_clicks.Press(c.X, c.Y, Environment.TickCount)) { App.Log("pin: closed by double-click"); Close(); return; }
             try { DragMove(); } catch (InvalidOperationException) { }
-            if (Native.GetWindowRect(_hwnd, out var r)) (_x, _y) = (r.Left, r.Top);
+            if (Native.GetWindowRect(_hwnd, out var r))
+            {
+                if (r.Left != _x || r.Top != _y) _clicks.Reset(); // that press was a drag, not half of a double-click
+                (_x, _y) = (r.Left, r.Top);
+            }
         };
         MouseWheel += (_, e) => ZoomBy(e.Delta > 0 ? 1.1 : 1 / 1.1, e.GetPosition(this));
         MouseEnter += (_, _) => Tools.Visibility = Visibility.Visible;
@@ -269,4 +277,32 @@ public partial class PinWindow : Window
     void Copy_Click(object sender, RoutedEventArgs e) => ScreenCapture.CopyToClipboard(_image);
     void Save_Click(object sender, RoutedEventArgs e) => Save();
     void Close_Click(object sender, RoutedEventArgs e) => Close();
+}
+
+/// <summary>
+/// Double-click detection in screen coordinates for a window the user can drag: two presses count only when the
+/// first one did not move the window (<see cref="Reset"/>), within the system double-click time and rectangle.
+/// </summary>
+internal sealed class DoubleClick
+{
+    readonly int _time, _dx, _dy;
+    int _t, _x, _y;
+    bool _armed;
+
+    public DoubleClick(int timeMs, int width, int height) => (_time, _dx, _dy) = (timeMs, Math.Max(1, width / 2), Math.Max(1, height / 2));
+
+    public static DoubleClick FromSystem() =>
+        new((int)Native.GetDoubleClickTime(), Native.GetSystemMetrics(36 /* SM_CXDOUBLECLK */), Native.GetSystemMetrics(37 /* SM_CYDOUBLECLK */));
+
+    /// <summary>A button press at (x, y) screen px; true when it completes a double-click.</summary>
+    public bool Press(int x, int y, int tick)
+    {
+        bool dbl = _armed && unchecked(tick - _t) <= _time && Math.Abs(x - _x) <= _dx && Math.Abs(y - _y) <= _dy;
+        _armed = !dbl;
+        (_t, _x, _y) = (tick, x, y);
+        return dbl;
+    }
+
+    /// <summary>The last press turned into a drag: the next press starts afresh.</summary>
+    public void Reset() => _armed = false;
 }
